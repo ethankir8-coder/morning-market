@@ -1,0 +1,33 @@
+name: Morning Market Brief
+
+on:
+  schedule:
+    # 03:50 UTC = 05:50 SAST, weekdays. Triggered ~10 min early so the ~1-min
+    # generate+send lands by 06:00 even if GitHub's scheduler lags a few minutes.
+    # GitHub cron is UTC and SAST has no DST, so this is stable year-round.
+    - cron: "50 3 * * 1-5"
+  workflow_dispatch: {}   # lets you trigger a manual test run from the Actions tab
+
+jobs:
+  send-brief:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python morning_brief.py
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          # Optional overrides (uncomment to change defaults):
+          # MAIL_TO: "ethankirstein@gmail.com,jacmil@tiscali.co.za"
+          # CLAUDE_MODEL: "claude-sonnet-4-6"
+      - uses: actions/upload-artifact@v4   # keeps a copy of each day's PDF
+        if: always()
+        with:
+          name: morning-brief-${{ github.run_id }}
+          path: Morning_Market_Brief_*.pdf
+          if-no-files-found: ignore
